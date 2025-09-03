@@ -6,8 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api-client";
-import { SIGNUP_ROUTE } from "@/utils/constants";
+import { LOGIN_ROUTE, SIGNUP_ROUTE } from "@/utils/constants";
+import { useNavigate } from "react-router-dom";
+import { useAppStore } from "@/store";
 const Auth = () => {
+  const navigate = useNavigate();
+  const { setUserInfo } = useAppStore();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -56,7 +60,37 @@ const Auth = () => {
     return true;
   };
 
-  const handleLogin = async () => {};
+  const validateLogin = ({ email, password }) => {
+    if (!email?.trim()) {
+      toast.error("Email is required");
+      return false;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      toast.error("Please enter a valid email address");
+      return false;
+    }
+    if (!password?.trim()) {
+      toast.error("Password is required");
+      return false;
+    }
+    return true;
+  };
+  const handleLogin = async () => {
+    if (validateLogin({ email, password })) {
+      const res = await apiClient.post(LOGIN_ROUTE, { email, password });
+      toast.success("Login successful!");
+      if (res.data.user.id) {
+        setUserInfo(res.data.user);
+        if (res.data.user.profileSetup) {
+          navigate("/chat");
+        } else {
+          navigate("/profile");
+        }
+      }
+    }
+  };
+
   const handleSignup = async () => {
     if (
       validateSignup({
@@ -67,7 +101,10 @@ const Auth = () => {
     ) {
       const res = await apiClient.post(SIGNUP_ROUTE, { email, password });
       toast.success("Signup successful!");
-      console.log(res.data);
+      if (res.status === 201) {
+        setUserInfo(res.data.user);
+        navigate("/profile");
+      }
     }
   };
   return (
@@ -88,7 +125,7 @@ const Auth = () => {
             </p>
           </div>
           <div className="flex items-center justify-center w-full">
-            <Tabs className="w-3/4">
+            <Tabs className="w-3/4" defaultValue="login">
               <TabsList className="bg-transparent rounded-none w-full">
                 <TabsTrigger
                   value="login"
